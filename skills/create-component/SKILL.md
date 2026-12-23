@@ -11,10 +11,10 @@ description: 创建或调整 Annil 小程序页面、独立自定义组件、原
 
 1. **确认版本与项目规则**
    - 阅读适用的 `AGENTS.md`、项目指令和邻近组件。
-   - 本 skill 只支持最新已发布的稳定版 `annil`。从 lockfile 读取实际解析版本（不要用 `package.json` 中的范围版本代替）；可与 `node_modules/annil/package.json` 及其类型声明交叉核对。通过 npm 官方 registry 查询 `npm view annil@latest version --registry=https://registry.npmjs.org`，以 `latest` dist-tag 指向的稳定版作为“最新版”。
-   - 若无法核实官方最新版、lockfile 与已安装包版本不一致，或实际解析版本不等于 `annil@latest`，在调用生成 CLI 或创建/修改任何文件前停止；向用户报告查到的准确版本及无法确认的部分，并请先升级依赖。不要猜测版本，也不要把 `main` 分支版本当作已发布版本。
-   - GitHub `main` 文档只用于发现 API，不是版本兼容依据。核对 API 时，优先使用与 `annil@latest` 对应的版本 tag 文档/源码及该版安装包的类型声明；如果 Skill 依赖的 API 只存在于 `main`、在最新版发布包中不存在或行为不一致，停止并说明该能力尚未由支持版本确认，不按未发布 API 实施。
-   - 可用时一并确认 `hry-types`、小程序 typings 的解析版本。阅读项目脚本和相关测试，确定可用的验证方式。
+   - 从 lockfile 读取项目实际解析的 `annil` 版本（不要用 `package.json` 中的范围版本代替），并按该版本核对安装包类型声明、匹配版本文档/源码和相关测试。不要把其他项目或 `main` 分支行为当作已发布版本事实。
+   - 修改现有组件时不要求项目使用最新版；若版本匹配的类型、文档、源码或测试有冲突，记录冲突并依据该已解析版本的发布内容判断。
+   - `vscode-annil` 的创建 CLI 只支持 `annil@latest`。仅在新建页面或独立原生组件且已确认锁定版本等于 npm 官方 registry 的 `latest` 稳定版时使用 CLI。若版本不匹配或无法核实，不运行 CLI；只有在邻近项目模板和已安装版本的类型/源码/测试足以验证实现时，才可手动创建，否则停止并报告。
+   - 仅在准备调用创建 CLI 时，才通过 npm 官方 registry 查询 `npm view annil@latest version --registry=https://registry.npmjs.org`；修改现有组件时不必为比较最新版而额外查询。可与 `node_modules/annil/package.json` 交叉核对 lockfile 解析版本。可用时一并确认 `hry-types`、小程序 typings 的解析版本，并阅读项目脚本和相关测试以确定验证方式。
 
 2. **判定创建对象**
    - **页面**：`DefineComponent` 使用 `path`；需要根配置时以 `RootComponent()({ isPage: true, ... })` 声明。
@@ -29,7 +29,7 @@ description: 创建或调整 Annil 小程序页面、独立自定义组件、原
    - `$X` 是常见的组件文档类型别名，不是 Annil 强制的类型名。普通组件的 `DefineComponent` 返回 `ComponentDoc`，其属性和事件键带 `<name>_` 前缀；页面返回含 `path` 的 `PageDoc`，属性键保留原名。沿用项目导出方式；手写文档类型时，按项目惯例用类型检查（如 `typeEqual`）防止漂移。
 
 4. **需要时通过 vscode-annil CLI 建立骨架**
-   - 只为新页面或独立原生组件调用 CLI；不要用它替代父组件中的 `CustomComponent`/`ChunkComponent` 配置。
+   - 按第一步的版本门槛确认后，只为新页面或独立原生组件调用 CLI；不要用它替代父组件中的 `CustomComponent`/`ChunkComponent` 配置。
    - 先解析插件 checkout 路径：优先使用 `ANNIL_VSCODE_ANNIL_DIR`；未设置或路径无效时，只检查本机约定路径 `$HOME/Desktop/vscode-annil`。确认目录内存在 `package.json` 和 `scripts/create-component.mjs` 后再调用；不要搜索整个磁盘或臆造路径。两处都不可用时，按项目模式手动创建。
    - 确认 Node 和插件 checkout 的依赖可用后，从消费项目根目录直接运行插件仓库中的脚本；这样不依赖消费项目选择的 pnpm 版本。`--workspace-root` 必须显式指向消费项目，`--parent-dir` 是该项目内已存在的相对目录：
 
@@ -50,7 +50,7 @@ description: 创建或调整 Annil 小程序页面、独立自定义组件、原
      ```
 
      页面将 `--kind component` 改为 `--kind page`，并加 `--page-path "<relative-page-route>"`。组件名不能包含空格或下划线。CLI 成功时返回创建文件的 JSON 清单；目标目录已存在会拒绝覆盖。发生冲突时不要删除或覆盖现有目录，应检查现有文件并另行决定。
-   - CLI 使用插件相同的默认/用户 snippets。生成后检查 TypeScript 模板是否使用已核实的最新版 API；如果用户 snippet 仍包含旧写法，保留用户设置，报告不兼容内容并在新组件中修正，不要重置 snippets。若 Node 或插件依赖不可用，说明具体错误并手动实施；不要自动安装依赖或重置用户 snippets。
+   - CLI 使用插件相同的默认/用户 snippets。生成后检查 TypeScript 模板是否符合已核实版本；如果用户 snippet 与该版本不兼容，保留用户设置，报告问题并在新组件中修正，不要重置 snippets。若 Node 或插件依赖不可用，说明具体错误；只有能依据项目模板和版本证据验证时才手动实施，不要自动安装依赖或重置用户 snippets。
 
 5. **同步实现关联契约**
    - 按需以 `RootComponent` 声明根配置，再由 `DefineComponent` 以正确的页面路径或组件名构建；遵循安装版本的 `name`/`path` 类型约束，不用类型断言绕开。属性、事件和模板引用必须互相对应。
@@ -88,7 +88,7 @@ description: 创建或调整 Annil 小程序页面、独立自定义组件、原
 
 ## API 事实与项目约定
 
-以下 API 关系只适用于已确认的最新稳定版；实现前仍须核对该版本 tag 的文档/源码及安装包类型声明：`RootComponent()({...})` 是两阶段工厂，`isPage` 默认为 `false`；`DefineComponent` 的根定义和 `subComponents` 可选，页面用 `path`、普通组件用 `name`；`CustomComponent` 为父组件内的原生子组件构造类型化配置；`ChunkComponent` 用于 WXML 普通节点片段，不产生独立原生组件文档。
+以下 API 关系只适用于已确认的最新稳定版；实现前仍须核对该版本 tag 的文档/源码及安装包类型声明：`RootComponent()({...})` 是两阶段工厂，`isPage` 默认为 `false`；`DefineComponent` 的根定义和 `subComponents` 可选，页面用 `path`、普通组件用 `name`；`CustomComponent` 为父组件内的原生子组件构造类型化配置；`ChunkComponent` 用于 WXML 普通节点片段，不产生独立原生组件文档。维护旧版组件时，以项目 lockfile 指向的版本为准，不直接套用本节结论。
 
 目录布局、文件命名、`$X` 导出名、适配器是否存在及其命名、内部字段前缀、WXML 风格、业务不变量和验证命令都是消费项目约定。Chunk 专属的局部 `Prefix`/`id` 规则只在对应工具协议要求时采用，不是 Annil 全局字段命名规则。先从项目指令与相邻实现取证，不能把单个项目的做法升级为 Annil API 限制或全局要求。
 
