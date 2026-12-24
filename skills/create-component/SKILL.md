@@ -30,27 +30,8 @@ description: 创建或调整 Annil 小程序页面、独立自定义组件、原
 
 4. **需要时通过 vscode-annil CLI 建立骨架**
    - 按第一步的版本门槛确认后，只为新页面或独立原生组件调用 CLI；不要用它替代父组件中的 `CustomComponent`/`ChunkComponent` 配置。
-   - 先解析插件 checkout 路径：优先使用 `ANNIL_VSCODE_ANNIL_DIR`；未设置或路径无效时，只检查本机约定路径 `$HOME/Desktop/vscode-annil`。确认目录内存在 `package.json` 和 `scripts/create-component.mjs` 后再调用；不要搜索整个磁盘或臆造路径。两处都不可用时，按项目模式手动创建。
-   - 确认 Node 和插件 checkout 的依赖可用后，从消费项目根目录直接运行插件仓库中的脚本；这样不依赖消费项目选择的 pnpm 版本。`--workspace-root` 必须显式指向消费项目，`--parent-dir` 是该项目内已存在的相对目录：
-
-     ```sh
-     plugin_dir="${ANNIL_VSCODE_ANNIL_DIR:-}"
-     if [ -z "$plugin_dir" ] || [ ! -f "$plugin_dir/scripts/create-component.mjs" ]; then
-       plugin_dir="$HOME/Desktop/vscode-annil"
-     fi
-     if [ ! -f "$plugin_dir/package.json" ] || [ ! -f "$plugin_dir/scripts/create-component.mjs" ]; then
-       echo "vscode-annil CLI 未配置或不可用" >&2
-       exit 1
-     fi
-     node "$plugin_dir/scripts/create-component.mjs" \
-       --kind component \
-       --name "<component-name>" \
-       --workspace-root "$PWD" \
-       --parent-dir "<existing-relative-parent-directory>"
-     ```
-
-     页面将 `--kind component` 改为 `--kind page`，并加 `--page-path "<relative-page-route>"`。组件名不能包含空格或下划线。CLI 成功时返回创建文件的 JSON 清单；目标目录已存在会拒绝覆盖。发生冲突时不要删除或覆盖现有目录，应检查现有文件并另行决定。
-   - CLI 使用插件相同的默认/用户 snippets。生成后检查 TypeScript 模板是否符合已核实版本；如果用户 snippet 与该版本不兼容，保留用户设置，报告问题并在新组件中修正，不要重置 snippets。若 Node 或插件依赖不可用，说明具体错误；只有能依据项目模板和版本证据验证时才手动实施，不要自动安装依赖或重置用户 snippets。
+   - 准备调用时先读 [vscode-annil CLI 参考](references/vscode-annil-cli.md)，按其中的安全路径规则定位插件 checkout 并确认 CLI 可用。CLI 不可用时，只有能依据项目模板和版本证据验证实现时才可手动创建，否则停止并报告；不要自动安装依赖或重置用户 snippets。
+   - CLI 只生成骨架，不代表实现完成。检查生成的 TypeScript 模板是否符合已核实版本；若用户 snippet 不兼容，保留用户设置，在新组件中修正并报告问题。
 
 5. **同步实现关联契约**
    - 按需以 `RootComponent` 声明根配置，再由 `DefineComponent` 以正确的页面路径或组件名构建；遵循安装版本的 `name`/`path` 类型约束，不用类型断言绕开。属性、事件和模板引用必须互相对应。
@@ -61,23 +42,7 @@ description: 创建或调整 Annil 小程序页面、独立自定义组件、原
    - 若未使用 CLI，为新页面或独立原生组件按邻近实现创建项目期望的 `.ts`、`.wxml`、`.json`、`.wxss` 文件；遵循项目对空样式文件、路由注册和 JSON 字段的处理方式。
 
 6. **检查目标组件并处理诊断**
-   - 实现完成后，若 `vscode-annil` checkout 中存在 `scripts/check-component.mjs`，用其 CLI 检查目标组件；不要调用 `annil.check-all`，因为该命令会触发全工作区扫描。重新解析 `ANNIL_VSCODE_ANNIL_DIR`，无效时仅检查 `$HOME/Desktop/vscode-annil`，与生成 CLI 使用相同的路径安全规则。
-
-     ```sh
-     plugin_dir="${ANNIL_VSCODE_ANNIL_DIR:-}"
-     if [ -z "$plugin_dir" ] || [ ! -f "$plugin_dir/scripts/check-component.mjs" ]; then
-       plugin_dir="$HOME/Desktop/vscode-annil"
-     fi
-     if [ ! -f "$plugin_dir/package.json" ] || [ ! -f "$plugin_dir/scripts/check-component.mjs" ]; then
-       echo "vscode-annil 单组件检查 CLI 未配置或不可用" >&2
-     else
-       node "$plugin_dir/scripts/check-component.mjs" \
-         --workspace-root "$PWD" \
-         --component-file "<relative-path-to-component-ts-json-or-wxml>"
-     fi
-     ```
-
-     CLI 检查目标文件所在组件目录的 `.ts`、`.json`、`.wxml`，可以读取其引用的子组件定义，但不检查或报告其他组件。它使用工作区 `.vscode/settings.json` 和插件默认值，不包含 VS Code 用户级设置。退出码 `0` 表示无诊断，`1` 表示存在诊断，`2` 表示参数或检查运行错误。
+   - 实现完成后，若 `vscode-annil` checkout 中存在单组件检查 CLI，先读 [vscode-annil CLI 参考](references/vscode-annil-cli.md)，仅检查目标组件；不要调用 `annil.check-all`，因为它会触发全工作区扫描。
    - 若检查 CLI 不存在或无法运行，不要调用 `annil.check-all` 代替，也不要自动安装插件依赖；继续运行项目已有的类型检查、lint 或测试，并在结果中说明插件诊断未执行。
    - 对与本次实现相关且符合项目预期的诊断进行修复；不要为了清除警告而臆造业务逻辑或放宽规则。修复后重新运行目标组件检查；仍无法解决时保留诊断并在结果中说明。
 
